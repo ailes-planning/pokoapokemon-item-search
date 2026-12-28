@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ぽこ あ ポケモン 家具相性</title>
-<meta name="description" content="ぽこ あ ポケモンのポケモンと家具の相性を、好きな要素タグから探せる非公式サイトです。">
+<meta name="description" content="ぽこ あ ポケモンのポケモンと家具の相性を、好きな要素タグと家具の種類から探せる非公式サイトです。">
 <style>
 :root{--bg:#fff7e8;--card:#fff;--ink:#4a3f35;--muted:#8a7a6a;--green:#7fc97f;--green-d:#4e9a51;--pink:#ffb7c5;--blue:#a8d8ea;--yellow:#ffe29a;--line:#f0e2cc;--shadow:0 4px 18px rgba(180,140,80,.14)}
 *{box-sizing:border-box}
@@ -18,9 +18,18 @@ main{max-width:1080px;margin:0 auto;padding:16px 18px 48px}
 .tab{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:10px 26px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit}
 .tab[aria-selected="true"]{background:var(--green);border-color:var(--green);color:#fff}
 .controls{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-bottom:8px}
-input[type=search],select{font-family:inherit;font-size:16px;padding:11px 16px;border:2px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);outline:none}
-input[type=search]{flex:1 1 280px;max-width:520px}
-input[type=search]:focus,select:focus{border-color:var(--green)}
+input[type=search]{font-family:inherit;font-size:16px;padding:11px 16px;border:2px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);outline:none;flex:1 1 280px;max-width:520px}
+input[type=search]:focus{border-color:var(--green)}
+.filters{background:rgba(255,255,255,.72);border:2px solid var(--line);border-radius:20px;padding:14px 16px;margin:10px auto 4px;max-width:920px}
+.filter-row{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:6px 0}
+.filter-label{font-weight:700;font-size:14px;color:var(--green-d);min-width:92px}
+.filter-note{font-size:12px;color:var(--muted)}
+.fchip{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:5px 13px;font-size:14px;cursor:pointer;font-family:inherit}
+.fchip:hover{border-color:var(--green)}
+.fchip[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:#fff;font-weight:700}
+.fchip.cat[aria-pressed="true"]{background:#e58aa0;border-color:#e58aa0}
+.fchip .n{font-size:11px;opacity:.75;margin-left:3px}
+.clear{border:none;background:none;color:var(--green-d);font-weight:700;cursor:pointer;font-family:inherit;font-size:14px;text-decoration:underline;padding:4px}
 .status{text-align:center;color:var(--muted);font-size:14px;min-height:20px;margin:6px 0 14px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
 .card{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:16px;box-shadow:var(--shadow);cursor:pointer;text-align:left;font-family:inherit;color:var(--ink);width:100%}
@@ -32,6 +41,7 @@ input[type=search]:focus,select:focus{border-color:var(--green)}
 .chip.cat{background:#fff0f3;border-color:#ffd6de;color:#b45a70}
 .chip.env{background:#eaf4fb;border-color:#cfe8f5;color:#4a7a96}
 .chip.none{background:#f5f0e8;border-color:var(--line);color:var(--muted)}
+.chip.hit{background:var(--yellow);border-color:#f2cf7e;color:#7a5c14;font-weight:700}
 .detail{background:var(--card);border:2px solid var(--green);border-radius:24px;padding:22px;box-shadow:var(--shadow);margin-bottom:18px}
 .detail h2{margin:0 0 4px;font-size:26px}
 .detail h3{margin:20px 0 10px;color:var(--green-d)}
@@ -50,7 +60,7 @@ footer a{color:var(--green-d)}
 <body>
 <header>
   <h1>ぽこ あ ポケモン 家具相性</h1>
-  <p class="lead">ポケモンの好きな要素から合う家具を、家具の要素から喜ぶポケモンを探せます。</p>
+  <p class="lead">ポケモンの好きな要素から合う家具を、家具の要素から喜ぶポケモンを探せます。<br>家具は「好きな要素」と「家具の種類」で同時に絞り込めます。</p>
   <p class="counts" id="counts">読み込み中…</p>
 </header>
 <main>
@@ -60,8 +70,11 @@ footer a{color:var(--green-d)}
   </div>
   <div class="controls">
     <input type="search" id="q" placeholder="名前・要素タグで検索" aria-label="検索">
-    <select id="filter" aria-label="絞り込み"></select>
   </div>
+  <section class="filters" aria-label="絞り込み">
+    <div class="filter-row" id="filter-kind"></div>
+    <div class="filter-row" id="filter-elements"></div>
+  </section>
   <p class="status" id="status"></p>
   <section class="detail" id="detail" hidden></section>
   <section class="grid" id="grid"></section>
@@ -75,81 +88,131 @@ footer a{color:var(--green-d)}
 <script>
 const PAGE=60;
 let DATA=null, mode='pokemon', shown=PAGE;
+let selKind='', selElements=new Set();
+let detailState=null; // {kind,id,sel:''} sel=詳細内の種類/環境絞り込み
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const chips=(arr,cls='')=>arr&&arr.length?arr.map(t=>`<span class="chip ${cls}">${esc(t)}</span>`).join(''):'<span class="chip none">要素タグ未登録</span>';
+const chips=(arr,cls='',hits=null)=>arr&&arr.length?arr.map(t=>`<span class="chip ${hits&&hits.includes(t)?'hit':cls}">${esc(t)}</span>`).join(''):'<span class="chip none">要素タグ未登録</span>';
 const overlap=(a,b)=>a.filter(t=>b.includes(t));
+const countBy=(list,fn)=>{const m=new Map();list.forEach(x=>fn(x).forEach(v=>{if(v)m.set(v,(m.get(v)||0)+1)}));return [...m.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'ja'));};
+
+function kindOptions(){
+  return mode==='pokemon'
+    ?{label:'好きな環境',all:'すべての環境',opts:countBy(DATA.pokemon,p=>[p.environment])}
+    :{label:'家具の種類',all:'すべての種類',opts:countBy(DATA.items,i=>[i.category])};
+}
+function elementOptions(){
+  return mode==='pokemon'
+    ?countBy(DATA.pokemon,p=>p.tags)
+    :countBy(DATA.items,i=>i.attrs);
+}
+
+function renderFilters(){
+  const k=kindOptions();
+  $('filter-kind').innerHTML=`<span class="filter-label">${esc(k.label)}</span>`
+    +`<button class="fchip cat" data-kind="" aria-pressed="${selKind==='' }">${esc(k.all)}</button>`
+    +k.opts.map(([v,n])=>`<button class="fchip cat" data-kind="${esc(v)}" aria-pressed="${selKind===v}">${esc(v)}<span class="n">${n}</span></button>`).join('');
+  $('filter-elements').innerHTML=`<span class="filter-label">好きな要素</span>`
+    +elementOptions().map(([v,n])=>`<button class="fchip" data-element="${esc(v)}" aria-pressed="${selElements.has(v)}">${esc(v)}<span class="n">${n}</span></button>`).join('')
+    +`<span class="filter-note">複数選ぶと、全部の要素を持つものだけ表示</span>`
+    +((selKind||selElements.size)?`<button class="clear" id="clear-filters">絞り込みを解除</button>`:'');
+  document.querySelectorAll('[data-kind]').forEach(b=>b.addEventListener('click',()=>{selKind=b.dataset.kind;shown=PAGE;renderFilters();render();}));
+  document.querySelectorAll('[data-element]').forEach(b=>b.addEventListener('click',()=>{
+    const v=b.dataset.element;
+    selElements.has(v)?selElements.delete(v):selElements.add(v);
+    shown=PAGE;renderFilters();render();
+  }));
+  const c=$('clear-filters');
+  if(c)c.addEventListener('click',()=>{selKind='';selElements.clear();shown=PAGE;renderFilters();render();});
+}
 
 function setMode(m){
-  mode=m; shown=PAGE;
+  mode=m; shown=PAGE; selKind=''; selElements.clear(); detailState=null;
   $('tab-pokemon').setAttribute('aria-selected',m==='pokemon');
   $('tab-items').setAttribute('aria-selected',m==='items');
   $('detail').hidden=true;
-  const f=$('filter');
-  if(m==='pokemon'){
-    const envs=[...new Set(DATA.pokemon.map(p=>p.environment).filter(Boolean))];
-    f.innerHTML='<option value="">すべての環境</option>'+envs.map(e=>`<option>${esc(e)}</option>`).join('');
-    $('q').placeholder='ポケモン名・好きな要素で検索';
-  }else{
-    const cats=[...new Set(DATA.items.map(i=>i.category).filter(Boolean))];
-    f.innerHTML='<option value="">すべてのカテゴリ</option>'+cats.map(c=>`<option>${esc(c)}</option>`).join('');
-    $('q').placeholder='家具名・要素タグで検索';
-  }
+  $('q').placeholder=m==='pokemon'?'ポケモン名・好きな要素で検索':'家具名・要素タグで検索';
+  renderFilters();
   render();
 }
 
 function filtered(){
-  const q=$('q').value.trim(), f=$('filter').value;
+  const q=$('q').value.trim(), els=[...selElements];
   if(mode==='pokemon') return DATA.pokemon.filter(p=>
-    (!f||p.environment===f)&&(!q||p.name.includes(q)||(p.form||'').includes(q)||p.tags.some(t=>t.includes(q))));
+    (!selKind||p.environment===selKind)
+    &&els.every(t=>p.tags.includes(t))
+    &&(!q||p.name.includes(q)||(p.form||'').includes(q)||p.tags.some(t=>t.includes(q))));
   return DATA.items.filter(i=>
-    (!f||i.category===f)&&(!q||i.name.includes(q)||i.attrs.some(t=>t.includes(q))));
+    (!selKind||i.category===selKind)
+    &&els.every(t=>i.attrs.includes(t))
+    &&(!q||i.name.includes(q)||i.attrs.some(t=>t.includes(q))));
 }
 
 function render(){
   const list=filtered();
-  $('status').textContent=list.length?`${list.length}件`:'見つかりませんでした';
+  const unit=mode==='pokemon'?'匹':'点';
+  const cond=[selKind, ...selElements].filter(Boolean).join(' ＋ ');
+  $('status').textContent=list.length?`${list.length}${unit}${cond?`（${cond}）`:''}`:'見つかりませんでした。絞り込みを減らしてみてください';
+  const els=[...selElements];
   $('grid').innerHTML=list.slice(0,shown).map(x=>mode==='pokemon'
-    ?`<button class="card" data-kind="pokemon" data-id="${x.id}"><h2>${esc(x.name)}${x.form?`（${esc(x.form)}）`:''}</h2><div class="meta">No.${esc(x.dexLabel)}</div><div class="chips"><span class="chip env">${esc(x.environment)}</span>${chips(x.tags)}</div></button>`
-    :`<button class="card" data-kind="items" data-id="${x.id}"><h2>${esc(x.name)}</h2><div class="meta">${esc(x.extra||'')}</div><div class="chips"><span class="chip cat">${esc(x.category)}</span>${chips(x.attrs)}</div></button>`
+    ?`<button class="card" data-card="pokemon" data-id="${x.id}"><h2>${esc(x.name)}${x.form?`（${esc(x.form)}）`:''}</h2><div class="meta">No.${esc(x.dexLabel)}</div><div class="chips"><span class="chip env">${esc(x.environment)}</span>${chips(x.tags,'',els)}</div></button>`
+    :`<button class="card" data-card="items" data-id="${x.id}"><h2>${esc(x.name)}</h2><div class="meta">${esc(x.extra||'')}</div><div class="chips"><span class="chip cat">${esc(x.category)}</span>${chips(x.attrs,'',els)}</div></button>`
   ).join('');
   $('more').hidden=list.length<=shown;
-  document.querySelectorAll('.card').forEach(c=>c.addEventListener('click',()=>showDetail(c.dataset.kind,+c.dataset.id)));
+  document.querySelectorAll('[data-card]').forEach(c=>c.addEventListener('click',()=>showDetail(c.dataset.card,+c.dataset.id)));
 }
 
-function showDetail(kind,id){
+function detailFilterRow(label,all,opts,sel){
+  return `<div class="filter-row"><span class="filter-label">${esc(label)}</span>`
+    +`<button class="fchip cat" data-detail-sel="" aria-pressed="${sel==='' }">${esc(all)}</button>`
+    +opts.map(([v,n])=>`<button class="fchip cat" data-detail-sel="${esc(v)}" aria-pressed="${sel===v}">${esc(v)}<span class="n">${n}</span></button>`).join('')
+    +`</div>`;
+}
+
+function showDetail(kind,id,sel=''){
+  detailState={kind,id,sel};
   const d=$('detail');
   if(kind==='pokemon'){
     const p=DATA.pokemon.find(x=>x.id===id);
-    const matches=DATA.items.map(i=>({i,m:overlap(i.attrs,p.tags)})).filter(x=>x.m.length)
+    const all=DATA.items.map(i=>({i,m:overlap(i.attrs,p.tags)})).filter(x=>x.m.length)
       .sort((a,b)=>b.m.length-a.m.length||a.i.name.localeCompare(b.i.name,'ja'));
+    const opts=countBy(all,x=>[x.i.category]);
+    const matches=sel?all.filter(x=>x.i.category===sel):all;
     d.innerHTML=`<button class="close" onclick="document.getElementById('detail').hidden=true">閉じる</button>
       <h2>${esc(p.name)}${p.form?`（${esc(p.form)}）`:''}</h2>
       <div class="meta">No.${esc(p.dexLabel)} ／ 好きな環境：${esc(p.environment)}</div>
       <h3>好きな要素</h3><div class="chips">${chips(p.tags)}</div>
-      <h3>相性の良い家具（${matches.length}点・一致数が多い順）</h3>
+      <h3>相性の良い家具（${matches.length}点${sel?`／${esc(sel)}のみ・全${all.length}点中`:''}・一致数が多い順）</h3>
+      ${detailFilterRow('家具の種類','すべての種類',opts,sel)}
       ${matches.map(({i,m})=>`<div class="match"><b>${esc(i.name)}</b><span class="score">${m.length}つ一致</span>
-        <div class="chips"><span class="chip cat">${esc(i.category)}</span>${chips(m)}</div></div>`).join('')||'<p>一致する家具はまだありません。</p>'}`;
+        <div class="chips"><span class="chip cat">${esc(i.category)}</span>${chips(i.attrs,'',m)}</div></div>`).join('')||'<p>この種類で一致する家具はまだありません。</p>'}`;
   }else{
     const i=DATA.items.find(x=>x.id===id);
-    const matches=DATA.pokemon.map(p=>({p,m:overlap(i.attrs,p.tags)})).filter(x=>x.m.length)
+    const all=DATA.pokemon.map(p=>({p,m:overlap(i.attrs,p.tags)})).filter(x=>x.m.length)
       .sort((a,b)=>b.m.length-a.m.length||a.p.id-b.p.id);
+    const opts=countBy(all,x=>[x.p.environment]);
+    const matches=sel?all.filter(x=>x.p.environment===sel):all;
     d.innerHTML=`<button class="close" onclick="document.getElementById('detail').hidden=true">閉じる</button>
       <h2>${esc(i.name)}</h2>
-      <div class="meta">カテゴリ：${esc(i.category)}${i.extra?` ／ ${esc(i.extra)}`:''}</div>
+      <div class="meta">家具の種類：${esc(i.category)}${i.extra?` ／ ${esc(i.extra)}`:''}</div>
       <h3>要素タグ</h3><div class="chips">${chips(i.attrs)}</div>
-      <h3>相性の良いポケモン（${matches.length}匹・一致数が多い順）</h3>
+      <h3>相性の良いポケモン（${matches.length}匹${sel?`／${esc(sel)}のみ・全${all.length}匹中`:''}・一致数が多い順）</h3>
+      ${all.length?detailFilterRow('好きな環境','すべての環境',opts,sel):''}
       ${matches.map(({p,m})=>`<div class="match"><b>${esc(p.name)}${p.form?`（${esc(p.form)}）`:''}</b><span class="score">${m.length}つ一致</span>
-        <div class="chips"><span class="chip env">${esc(p.environment)}</span>${chips(m)}</div></div>`).join('')||'<p>要素タグ未登録のため、相性はまだ分かりません。</p>'}`;
+        <div class="chips"><span class="chip env">${esc(p.environment)}</span>${chips(p.tags,'',m)}</div></div>`).join('')||'<p>要素タグ未登録のため、相性はまだ分かりません。</p>'}`;
   }
   d.hidden=false;
-  d.scrollIntoView({behavior:'smooth',block:'start'});
+  d.querySelectorAll('[data-detail-sel]').forEach(b=>b.addEventListener('click',()=>{
+    const y=window.scrollY;
+    showDetail(detailState.kind,detailState.id,b.dataset.detailSel);
+    window.scrollTo(0,y);
+  }));
+  if(!sel)d.scrollIntoView({behavior:'smooth',block:'start'});
 }
 
 $('tab-pokemon').addEventListener('click',()=>setMode('pokemon'));
 $('tab-items').addEventListener('click',()=>setMode('items'));
 $('q').addEventListener('input',()=>{shown=PAGE;render();});
-$('filter').addEventListener('change',()=>{shown=PAGE;render();});
 $('more').addEventListener('click',()=>{shown+=PAGE;render();});
 
 fetch('data.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(data=>{
