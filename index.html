@@ -113,8 +113,11 @@ function renderFilters(){
   const k=kindOptions();
   $('filter-kind').innerHTML=`<span class="filter-label">${esc(k.label)}</span>`
     +`<button class="fchip cat" data-kind="" aria-pressed="${selKind==='' }">${esc(k.all)}</button>`
-    +k.opts.map(([v,n])=>`<button class="fchip cat" data-kind="${esc(v)}" aria-pressed="${selKind===v}">${esc(v)}<span class="n">${n}</span></button>`).join('');
-  $('filter-elements').innerHTML=`<span class="filter-label">カテゴリ</span>`
+    +k.opts.map(([v,n])=>`<button class="fchip cat" data-kind="${esc(v)}" aria-pressed="${selKind===v}">${esc(v)}<span class="n">${n}</span></button>`).join('')
+    +((mode==='pokemon'&&selKind)?`<button class="clear" id="clear-filters">絞り込みを解除</button>`:'');
+  // ポケモン一覧ではカテゴリ絞り込みは表示しない（家具検索側のみ）
+  $('filter-elements').hidden=mode==='pokemon';
+  $('filter-elements').innerHTML=mode==='pokemon'?'':`<span class="filter-label">カテゴリ</span>`
     +elementOptions().map(([v,n])=>`<button class="fchip" data-element="${esc(v)}" aria-pressed="${selElements.has(v)}">${esc(v)}<span class="n">${n}</span></button>`).join('')
     +`<span class="filter-note">複数選ぶと、全部のカテゴリを持つものだけ表示</span>`
     +((selKind||selElements.size)?`<button class="clear" id="clear-filters">絞り込みを解除</button>`:'');
